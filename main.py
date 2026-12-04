@@ -6,9 +6,12 @@ of at most 10 eligible game ids (total visits under 25,000) most likely to
 reach 100,000 visits within the 30 days after the snapshot.
 
 Interface (per the kit rules): the grader mounts one case at /input/<id>.in
-and expects the answer at /output/<id>.out. When no /input file exists the
-program falls back to reading stdin and writing stdout (the brief's original
-interface), and it also accepts <input> <output> as command-line arguments.
+and expects the answer at /output/<id>.out. The local process driver instead
+hands the case directories over in MAKEFUN_INPUT_DIR / MAKEFUN_OUTPUT_DIR,
+so the program looks there first, then at /input and /output. When no case
+is mounted it also accepts <input> <output> as command-line arguments, or
+reads the snapshot from stdin and writes the answer to stdout (the brief's
+original interface).
 
 How it picks
 ------------
@@ -222,15 +225,27 @@ def rank(snapshot):
 
 
 def find_case_files():
-    """Return (input_path, output_path) for the mounted /input case, or None."""
-    try:
-        names = sorted(f for f in os.listdir("/input") if f.endswith(".in"))
-    except OSError:
-        return None
-    if not names:
-        return None
-    case = names[0][:-3]
-    return os.path.join("/input", names[0]), os.path.join("/output", case + ".out")
+    """Return (input_path, output_path) for the mounted case, or None.
+
+    The grader hands the case over in one of two ways: the local process
+    driver sets MAKEFUN_INPUT_DIR / MAKEFUN_OUTPUT_DIR, while the sandbox
+    mounts the case at /input/<id>.in with the answer at /output/<id>.out.
+    """
+    for in_dir, out_dir in ((os.environ.get("MAKEFUN_INPUT_DIR"),
+                             os.environ.get("MAKEFUN_OUTPUT_DIR")),
+                            ("/input", "/output")):
+        if not in_dir or not out_dir:
+            continue
+        try:
+            names = sorted(f for f in os.listdir(in_dir) if f.endswith(".in"))
+        except OSError:
+            continue
+        if not names:
+            continue
+        case = names[0][:-3]
+        return (os.path.join(in_dir, names[0]),
+                os.path.join(out_dir, case + ".out"))
+    return None
 
 
 def main():
