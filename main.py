@@ -201,12 +201,15 @@ def rank(snapshot):
             visits = float(game.get("visits") or 0)
         except (TypeError, ValueError):
             continue
+        gid = game.get("id")
+        if not isinstance(gid, str) or not gid:
+            continue
         if visits >= 25000:
             continue
         feats = game_features(game)
         if math.expm1(feats["log_level"]) < MIN_LEVEL:
             continue
-        scored.append((breakout_probability(feats), str(game.get("id"))))
+        scored.append((breakout_probability(feats), gid))
     scored.sort(key=lambda item: (-item[0], item[1]))
     if not scored:
         return []
